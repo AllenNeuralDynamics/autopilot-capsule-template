@@ -60,7 +60,7 @@ There are two ways to get those files into a new run:
 - turn the earlier results into a data asset and attach it: manual, slow, and it clutters your assets.
 - download them at the start of the run with the Code Ocean API: list the result files, then fetch each one through a signed download URL. This is what `computation_download.sh` does.
 
-A running capsule isn't given any API access of its own, so it needs an access token, provided as `CODE_OCEAN_API_TOKEN` (a secret or in `code/.env`). Set `CODE_OCEAN_DOMAIN` if you're not on `codeocean.allenneuraldynamics.org`. The token is only used when `resume`, `previous` or interactive mode is used; plain runs don't need it.
+A running capsule isn't given any API access of its own, so it needs an access token, provided by the `CODE_OCEAN_API_TOKEN` secret listed in `.codeocean/secrets.json`. Set `CODE_OCEAN_DOMAIN` if you're not on `codeocean.allenneuraldynamics.org`. The token is only used when `resume`, `previous` or interactive mode is used; plain runs don't need it.
 
 ### Use a read-only token
 **Create the token with read-only access** (in Code Ocean under **Account > Access Tokens**, give Capsules read permission only; Data Assets access isn't needed). The agent runs fully autonomously with unrestricted shell access, and it can read every environment variable, including the token. With a read/write token, a confused or prompt-injected agent could modify, run or delete your capsules and data assets. Prompt injection is a real risk because Feynman reads arbitrary web pages and papers. A read-only token limits the worst case to reading anything you have access to.
