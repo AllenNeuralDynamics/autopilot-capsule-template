@@ -1,48 +1,91 @@
 {
 	"version": 1,
 	"named_parameters": true,
+	"general": {
+		"instructions": "https://feynman.is/docs/reference/cli-commands/"
+	},
 	"parameters": [
 		{
-			"id": "4IO9tcqLyGhQwJWc",
-			"name": "prompt",
-			"param_name": "prompt",
-			"description": "Execute a prompt in non-interactive mode. The CLI runs the prompt and exits when done.",
+			"id": "QvcK69iD2PQcrf4y",
+			"name": "input",
+			"param_name": "input",
+			"description": "The prompt text, or the workflow argument (topic, file path, URL, etc.). 'PROMPT.md' means use the contents of code/PROMPT.md.",
+			"help_text": "The prompt text, or the workflow argument (topic, file path, URL, etc.). 'PROMPT.md' means use the contents of code/PROMPT.md.",
 			"type": "text",
 			"value_type": "string",
-			"default_value": "List available skills",
+			"default_value": "PROMPT.md",
 			"required": true
 		},
 		{
-			"id": "KV2fdFmGh8hUnfiu",
+			"id": "ftauJDYnX5vX6Xyu",
+			"name": "workflow",
+			"param_name": "workflow",
+			"description": "'prompt' runs a general one-shot prompt; the others are Feynman research workflows.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "prompt",
+			"required": true,
+			"extra_data": [
+				"prompt",
+				"deepresearch",
+				"lit",
+				"review",
+				"audit",
+				"replicate",
+				"recipe",
+				"compare",
+				"draft",
+				"autoresearch",
+				"summarize",
+				"log"
+			]
+		},
+		{
+			"id": "Eb3VyvRRdOU2EBrS",
 			"name": "model [optional]",
 			"param_name": "model",
-			"description": "Set the LLM model to use. Default effort will be used (not currently configurable from CLI). Empty means use .copilot/settings.json",
+			"description": "provider/model, a bare model ID, or a short name (e.g. opus, sonnet, haiku). Empty means use FEYNMAN_MODEL or Feynman's default.",
+			"help_text": "provider/model, a bare model ID, or a short name (e.g. opus, sonnet, haiku). Empty means use FEYNMAN_MODEL or Feynman's default.",
 			"type": "text",
 			"value_type": "string",
-			"default_value": "claude-haiku-4.5"
+			"default_value": "opus"
 		},
 		{
-			"id": "BHZrmGaBQWAunuqp",
-			"name": "max-autopilot-continues [optional]",
-			"param_name": "max-autopilot-continues",
-			"description": "Set a maximum continuation limit to prevent runaway loops. 0 means 1 iteration, no continuation.",
-			"help_text": "Set a maximum continuation limit to prevent runaway loops. 0 means 1 iteration, no continuation.",
-			"type": "text",
-			"value_type": "integer",
-			"default_value": "0",
-			"minimum": 0
+			"id": "dLORRY0bzYCW38OV",
+			"name": "thinking [optional]",
+			"param_name": "thinking",
+			"description": "Thinking level. Blank means use FEYNMAN_THINKING or Feynman's default.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "max",
+			"extra_data": [
+				"max",
+				"xhigh",
+				"high",
+				"medium",
+				"low",
+				"minimal",
+				"off",
+				" "
+			]
 		},
 		{
-			"id": "qyywU2Sgrd5Uir0h",
-			"name": "update-copilot",
-			"param_name": "update-copilot",
-			"description": "Update the Copilot CLI tool before use. Under heavy development, may break capsule.",
-			"help_text": "Update the Copilot CLI tool before use. Under heavy development, may break capsule.",
+			"id": "wOCEZ4Rom3Wq0X4R",
+			"name": "resume [optional]",
+			"param_name": "resume",
+			"description": "Computation ID of an earlier run of this capsule: restore its results/ and continue its Feynman session with this input. Requires CODE_OCEAN_API_TOKEN.",
+			"help_text": "Computation ID of an earlier run of this capsule: restore its results/ and continue its Feynman session with this input. Requires CODE_OCEAN_API_TOKEN.",
 			"type": "text",
-			"value_type": "integer",
-			"default_value": "1",
-			"minimum": 0,
-			"maximum": 1
+			"value_type": "string"
+		},
+		{
+			"id": "6v1FKpqP6PKpQF6w",
+			"name": "previous [optional]",
+			"param_name": "previous",
+			"description": "Computation IDs of earlier runs (comma-separated, optionally 'name = <id>'), merged into results/ as read-only sources; this run starts a new session. Also reads code/PREVIOUS.md. Requires CODE_OCEAN_API_TOKEN.",
+			"help_text": "Computation IDs of earlier runs (comma-separated, optionally 'name = <id>'), merged into results/ as read-only sources; this run starts a new session. Also reads code/PREVIOUS.md. Requires CODE_OCEAN_API_TOKEN.",
+			"type": "text",
+			"value_type": "string"
 		}
 	]
 }

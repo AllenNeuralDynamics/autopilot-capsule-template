@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-curl -fsSL https://gh.io/copilot-install | bash
-echo 'export PATH="$PATH:$HOME/local/bin"' >> ~/.bashrc
-source ~/.bashrc
+curl -fsSL https://feynman.is/install | bash
+ln -sf "$HOME/.local/bin/feynman" /usr/local/bin/feynman
+feynman --version
+
+# Interactive mode hook: on an interactive terminal only, hand off to
+# code/interactive_mode.sh, which continues a previous run when
+# INTERACTIVE_COMPUTATION_ID names one and otherwise exits silently, leaving a
+# normal bare shell. The logic lives in /code, which only exists at runtime;
+# this is just the hook. The reproducible run's own `resume` parameter is
+# handled by code/run and is unaffected by anything here.
+cat >> /root/.bashrc <<'EOF'
+if [[ $- == *i* && -z "${INTERACTIVE_MODE_ACTIVE:-}" ]]; then
+  export INTERACTIVE_MODE_ACTIVE=1
+  for feynman_code_dir in /root/capsule/code /code; do
+    if [[ -r "$feynman_code_dir/interactive_mode.sh" ]]; then
+      bash "$feynman_code_dir/interactive_mode.sh" || true
+      break
+    fi
+  done
+  unset feynman_code_dir
+fi
+EOF

@@ -6,5 +6,17 @@
 		"registry_host_arg": true,
 		"git_ask_pass": true,
 		"mount_secrets": true
+	},
+	"installers": {
+		"apt": {
+			"packages": [
+				{
+					"name": "jq",
+					"version": "1.7.1-6+deb13u4"
+				}
+			],
+			"install_software_properties_common": true,
+			"install_gnupg": true
+		}
 	}
 }

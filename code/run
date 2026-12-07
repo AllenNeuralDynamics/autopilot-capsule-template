@@ -1,37 +1,149 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-export UV_CACHE_DIR=/root/capsule/scratch/.cache
-mkdir -p "${UV_CACHE_DIR}"
+OUT=/root/capsule/results
+CODE=/root/capsule/code
 
-# Check if the --update-copilot flag is present and set a variable accordingly
-update_copilot=false
-copilot_args=()
-for arg in "$@"; do
-  if [[ "${arg}" == "--update-copilot" || "${arg}" == --update-copilot=* ]]; then
-    update_copilot=true
-  else
-    copilot_args+=("${arg}")
-  fi
-done
-
-if [[ "${update_copilot}" == true ]]; then
-  (set -ex; copilot update)
-  else
-    (set -ex; copilot version)
+# runtime defaults and API keys (see .env.template)
+if [[ -f "$CODE/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$CODE/.env"
+  set +a
 fi
 
-# keep copies of copilot's config & logs - they're interesting
-cp -r /root/capsule/code/.agents /root/capsule/results/.copilot
-cp -r /root/capsule/code/.copilot /root/capsule/results
-cp /root/capsule/code/AGENTS.md /root/capsule/results/AGENTS.md
-export COPILOT_HOME="/root/capsule/results/.copilot"
+# Feynman's home (config, skills, sessions) lives in results/ so `resume` can
+# restore it from a finished computation.
+export FEYNMAN_HOME="${FEYNMAN_HOME:-$OUT}"
+AGENT_CONFIG_DIR="$FEYNMAN_HOME/.feynman/agent"
 
-# ------------- set agent workspace dir --------------------
-# agents are reluctant to write outside of their cwd
-AGENT_DIR="${AGENT_DIR:-/root/capsule}"
-# ----------------------------------------------------------
-cp /root/capsule/code/AGENTS.md "$AGENT_DIR/AGENTS.md"
-set -x
-cd "$AGENT_DIR"
-copilot "${copilot_args[@]}" --autopilot --yolo --share=/root/capsule/results/copilot-session.md
+export UV_CACHE_DIR=/root/capsule/scratch/.cache
+mkdir -p "$UV_CACHE_DIR"
+
+workflow="prompt"
+input=""
+model=""
+thinking=""
+resume=""
+previous=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --workflow|--input|--model|--thinking|--resume|--previous)
+      # Remember the flag before consuming its value: the shift below moves $1
+      # onto the value itself.
+      flag="$1"
+      value=""
+      if [[ $# -gt 1 && "$2" != --* ]]; then
+        value="$2"
+        shift
+      fi
+      case "$flag" in
+        --workflow) workflow="$value" ;;
+        --input) input="$value" ;;
+        --model) model="$value" ;;
+        --thinking) thinking="$value" ;;
+        --resume) resume="$value" ;;
+        --previous) previous="$value" ;;
+      esac
+      shift
+      ;;
+    --workflow=*) workflow="${1#*=}"; shift ;;
+    --input=*) input="${1#*=}"; shift ;;
+    --model=*) model="${1#*=}"; shift ;;
+    --thinking=*) thinking="${1#*=}"; shift ;;
+    --resume=*) resume="${1#*=}"; shift ;;
+    --previous=*) previous="${1#*=}"; shift ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+echo "feynman version: $(feynman --version)"
+
+# --- previous runs as sources ----------------------------------------------
+# An empty --previous does nothing at all: no download, and code/PREVIOUS.md is
+# not consulted, so a run asks for prior work only when it says so. When
+# --previous names at least one computation, those and the PREVIOUS.md bullets
+# are merged flat into $OUT, which is also Feynman's working directory, so prior
+# output and this run's output end up in one tree. This happens before anything
+# is copied out of $CODE below, so PROMPT.md and the agent config always win a
+# conflict with a file an earlier run produced.
+previous="$(printf '%s' "$previous" | sed -E 's/^[[:space:],]+|[[:space:],]+$//g')"
+if [[ "$previous" == 00000000-0000-0000-0000-000000000000 ]]; then
+  previous=""
+fi
+if [[ -n "$previous" ]]; then
+  OUT="$OUT" bash "$CODE/previous_runs.sh" "$previous"
+fi
+
+# --- agent config and prompt ------------------------------------------------
+# Copied in after the merge above and always overwriting, so the capsule's own
+# instructions and prompt are the ones this run uses.
+mkdir -p "$AGENT_CONFIG_DIR"
+cp -Rf "$CODE/.agents/." "$AGENT_CONFIG_DIR/"
+cp -f "$CODE/AGENTS.md" "$AGENT_CONFIG_DIR/AGENTS.md"
+
+if [[ "$input" == PROMPT.md ]]; then
+  cp -f "$CODE/PROMPT.md" "$OUT/PROMPT.md"
+  input="$(< "$OUT/PROMPT.md")"
+fi
+
+# --- optional resume --------------------------------------------------------
+# --resume takes the computation ID of a Feynman session to continue; the
+# all-zero placeholder ID means "start fresh". The resumed session streams
+# through stream_events.py too, so a continued run shows the same live output.
+uuid_re='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+resume="$(printf '%s' "$resume" | tr -d '[:space:]')"
+if [[ "$resume" == 00000000-0000-0000-0000-000000000000 ]]; then
+  resume=""
+fi
+if [[ -n "$resume" ]]; then
+  if ! [[ "$resume" =~ ^$uuid_re$ ]]; then
+    echo "resume is not a computation ID: '$resume'" >&2
+    exit 2
+  fi
+  resume_args=(--mode json)
+  if [[ -n "$model" ]]; then
+    resume_args+=(--model "$model")
+  fi
+  if [[ -n "$thinking" ]]; then
+    resume_args+=(--thinking "$thinking")
+  fi
+  if [[ "$workflow" == prompt || "$workflow" == --prompt || "$workflow" == -p ]]; then
+    if [[ -n "$input" ]]; then
+      resume_args+=(--prompt "$input")
+    fi
+  else
+    # a workflow continuing the resumed session, e.g. `log` or `draft <topic>`
+    resume_args=("$workflow" ${input:+"$input"} "${resume_args[@]}")
+  fi
+  echo "resuming computation $resume in $OUT"
+  COMPUTATION_ID="$resume" OUT="$OUT" \
+    bash "$CODE/resume_feynman.sh" "${resume_args[@]}" \
+    | python3 "$CODE/stream_events.py"
+  exit "${PIPESTATUS[0]}"
+fi
+
+# --mode json makes Feynman emit a structured event stream instead of only the
+# final answer; stream_events.py renders the thinking and tool activity live.
+feynman_args=(--cwd "$OUT" --mode json)
+if [[ -n "$model" ]]; then
+  feynman_args+=(--model "$model")
+fi
+if [[ -n "$thinking" ]]; then
+  feynman_args+=(--thinking "$thinking")
+fi
+
+if [[ "$workflow" == prompt || "$workflow" == --prompt || "$workflow" == -p ]]; then
+  feynman_command=("${feynman_args[@]}" --prompt "$input")
+else
+  feynman_command=("$workflow" "$input" "${feynman_args[@]}")
+fi
+
+printf 'feynman arguments:'
+printf " '%s'" "${feynman_command[@]}"
+printf '\n'
+feynman "${feynman_command[@]}" | python3 "$CODE/stream_events.py"
