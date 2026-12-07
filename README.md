@@ -20,7 +20,7 @@ Feynman adds research-specific tooling on top of a general coding agent: paper s
 
 ## Authentication
 Feynman needs credentials for at least one model provider:
-- **Amazon Bedrock (default)**: the AWS assumable role credentials in the capsule environment are enough. Feynman picks them up and uses Bedrock, so nothing needs configuring.
+- **Amazon Bedrock (default)**: the `aind-codeocean-user` AWS assumable role is listed in `.codeocean/secrets.json`, so Code Ocean attaches it to the capsule. Feynman picks up its credentials and uses Bedrock, so nothing else needs configuring.
 - **API key (optional)**: to use a provider directly, set e.g. `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ...) in `code/.env`, or add it to your Code Ocean account as a "Custom Key" (see Code Ocean's docs [here](https://docs.codeocean.com/user-guide/compute-capsule-basics/secret-management-guide/adding-editing-a-secret-in-the-account-settings-page#adding-a-new-secret)) and attach it to the capsule.
 
 ### `code/.env`
